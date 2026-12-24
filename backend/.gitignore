@@ -1,0 +1,8 @@
+# Uploaded media (Mindfulness exercises)
+Backend_Net/wwwroot/uploads/
+
+# Visual Studio
+.vs/
+
+# Docker settings with secrets
+.env

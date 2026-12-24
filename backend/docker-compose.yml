@@ -1,0 +1,41 @@
+# Runs the backend API + SQL Server. Start with:  docker compose up --build
+# Settings come from the .env file next to this one (copy .env.example to .env first).
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?Set SA_PASSWORD in .env}
+    ports:
+      - "${DB_PORT:-1433}:1433"   # optional: open the database with SSMS / Azure Data Studio
+    volumes:
+      - sqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  api:
+    build: ./Backend_Net
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Development = Swagger at http://localhost:5000/swagger
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=db,1433;Database=MentalHealth_Backend;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env (64+ random characters)}
+      OpenAI__ApiKey: ${OPENAI_API_KEY:-}
+      Database__MigrateOnStartup: "true"
+      Seed__DemoData: ${SEED_DEMO_DATA:-true}
+      Seed__DemoPassword: ${DEMO_PASSWORD:-Demo-Pass-2026!}
+    ports:
+      - "${API_PORT:-5000}:5000"
+    volumes:
+      - uploads:/app/wwwroot/uploads
+
+volumes:
+  sqldata:
+  uploads:
